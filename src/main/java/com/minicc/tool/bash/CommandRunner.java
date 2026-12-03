@@ -6,6 +6,7 @@ import com.minicc.tool.ToolResult;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -95,7 +96,7 @@ public class CommandRunner {
     /** 把子进程输出读进 StringBuilder。 */
     private static void readInto(Process p, StringBuilder sink) {
         try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                new InputStreamReader(p.getInputStream(), outputCharset()))) {
             char[] buf = new char[4096];
             int n;
             while ((n = br.read(buf)) != -1) {
@@ -109,6 +110,22 @@ public class CommandRunner {
             }
         } catch (IOException ignore) {
             // 进程结束后流关闭会抛异常，忽略即可。
+        }
+    }
+
+    /**
+     * 子进程输出的字符集：Windows 的 cmd.exe 按系统代码页（中文系统为 GBK）输出，按 UTF-8 解码会乱码；
+     * 其余平台沿用 UTF-8。{@code native.encoding}（Java 17+）即系统代码页对应的字符集。
+     */
+    private static Charset outputCharset() {
+        if (!Sandbox.isWindows(System.getProperty("os.name", "").toLowerCase())) {
+            return StandardCharsets.UTF_8;
+        }
+        try {
+            String name = System.getProperty("native.encoding");
+            return name == null ? Charset.defaultCharset() : Charset.forName(name);
+        } catch (IllegalArgumentException e) {
+            return Charset.defaultCharset();
         }
     }
 

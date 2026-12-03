@@ -1,5 +1,8 @@
 .gradle
 **/build/
+
+# 本机编辑器设置
+.vscode/
 !src/**/build/
 
 # 项目级运行配置（模型、步数等本机覆盖）。模板在 src/main/resources/default-mcc.yml，

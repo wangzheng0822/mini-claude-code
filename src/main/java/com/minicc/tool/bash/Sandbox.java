@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <ul>
  *   <li>macOS：{@code sandbox-exec -p "<profile>"}，允许读、把写入限制在项目目录与临时目录；</li>
  *   <li>Linux：若有 {@code bwrap}，把根只读绑定、项目目录可写绑定；</li>
+ *   <li>Windows：无对应沙箱，直接降级，用 {@code cmd.exe /c} 执行；</li>
  *   <li>降级：检测不到可用沙箱时打印一次提示，退化为不受沙箱限制地执行，保证"下载即可运行"。</li>
  * </ul>
  *
@@ -35,6 +36,11 @@ public final class Sandbox {
      */
     public static List<String> wrap(String command, Path projectDir) {
         String os = System.getProperty("os.name", "").toLowerCase();
+        if (isWindows(os)) {
+            // Windows 没有 sandbox-exec / bwrap，也没有 `which`：直接降级，不做探测。
+            warnOnce();
+            return shellArgv(command, true);
+        }
         if (os.contains("mac") && hasExecutable("sandbox-exec")) {
             return List.of("sandbox-exec", "-p", seatbeltProfile(projectDir), "/bin/sh", "-c", command);
         }
@@ -42,12 +48,27 @@ public final class Sandbox {
             return bubblewrapArgv(command, projectDir);
         }
         warnOnce();
-        return List.of("/bin/sh", "-c", command);
+        return shellArgv(command, false);
     }
 
     /** 不加沙箱时的直接执行形式。 */
     public static List<String> plain(String command) {
-        return List.of("/bin/sh", "-c", command);
+        return shellArgv(command, isWindows(System.getProperty("os.name", "").toLowerCase()));
+    }
+
+    /**
+     * 解释一条 shell 命令的 argv：Windows 用 {@code cmd.exe /c}，其余平台用 {@code /bin/sh -c}。
+     * Windows 上不存在 {@code /bin/sh}，写死会导致所有命令都"启动失败"。
+     */
+    static List<String> shellArgv(String command, boolean windows) {
+        return windows
+                ? List.of("cmd.exe", "/c", command)
+                : List.of("/bin/sh", "-c", command);
+    }
+
+    /** 是否 Windows。用 startsWith 而不是 contains("win")：因为 "darwin" 里也含 "win"。 */
+    static boolean isWindows(String lowerCaseOsName) {
+        return lowerCaseOsName.startsWith("windows");
     }
 
     /** macOS seatbelt profile：默认允许，禁止一切写，再放开项目目录与临时目录的写。 */

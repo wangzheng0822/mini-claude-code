@@ -61,8 +61,16 @@ application {
     applicationName = 'mcc'
 }
 
+// 源码（含中文注释与字符串）统一为 UTF-8。不显式指定时，javac 用系统默认编码：
+// Java 17 在中文 Windows 上是 GBK，会报 "unmappable character for encoding GBK" 导致编译失败。
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 test {
     useJUnitPlatform()
+    // 测试 JVM 同样固定为 UTF-8，避免 Windows 上默认编码与源码中的中文断言不一致。
+    defaultCharacterEncoding = 'UTF-8'
 }
 
 // 让 `gradle run` 能从终端读取交互输入。
